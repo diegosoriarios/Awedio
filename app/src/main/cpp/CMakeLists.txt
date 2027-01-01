@@ -69,3 +69,40 @@ include_directories(${WHISPER_LIB_DIR}/include)
 include_directories(${WHISPER_LIB_DIR}/ggml/include)
 include_directories(${WHISPER_LIB_DIR}/ggml/src)
 include_directories(${WHISPER_LIB_DIR}/ggml/src/ggml-cpu)
+
+# tinyasr (Rust static library built by the Gradle task buildTinyAsrNative)
+set(TINYASR_LIB_DIR ${CMAKE_SOURCE_DIR}/../../../../external/tinyasr)
+
+if (${ANDROID_ABI} STREQUAL "arm64-v8a")
+    set(TINYASR_RUST_TARGET "aarch64-linux-android")
+elseif (${ANDROID_ABI} STREQUAL "armeabi-v7a")
+    set(TINYASR_RUST_TARGET "armv7-linux-androideabi")
+else ()
+    message(FATAL_ERROR "Unsupported ABI for tinyasr: ${ANDROID_ABI}")
+endif ()
+
+if (NOT DEFINED TINYASR_TARGET_DIR OR "${TINYASR_TARGET_DIR}" STREQUAL "")
+    set(TINYASR_TARGET_DIR ${CMAKE_SOURCE_DIR}/../../../../app/build/rust/tinyasr)
+endif ()
+
+set(TINYASR_STATIC_LIB ${TINYASR_TARGET_DIR}/${TINYASR_RUST_TARGET}/release/libtinyasr.a)
+if (NOT EXISTS ${TINYASR_STATIC_LIB})
+    message(FATAL_ERROR "tinyasr static library not found: ${TINYASR_STATIC_LIB}. Run the buildTinyAsrNative Gradle task (requires Rust and the Android Rust targets).")
+endif ()
+
+add_library(
+    tinyasr-jni
+    SHARED
+    ${CMAKE_SOURCE_DIR}/tinyasr-jni.cpp
+)
+
+target_include_directories(tinyasr-jni PRIVATE ${TINYASR_LIB_DIR}/include)
+
+if (NOT ${CMAKE_BUILD_TYPE} STREQUAL "Debug")
+    target_compile_options(tinyasr-jni PRIVATE -O3)
+    target_compile_options(tinyasr-jni PRIVATE -fvisibility=hidden -fvisibility-inlines-hidden)
+    target_compile_options(tinyasr-jni PRIVATE -ffunction-sections -fdata-sections)
+    target_link_options(tinyasr-jni PRIVATE -Wl,--gc-sections)
+endif ()
+
+target_link_libraries(tinyasr-jni ${TINYASR_STATIC_LIB} ${LOG_LIB} android dl m)

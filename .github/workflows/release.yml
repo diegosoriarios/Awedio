@@ -40,10 +40,15 @@ jobs:
           distribution: 'zulu'
           cache: 'gradle'
 
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android, armv7-linux-androideabi
+
       - name: Accept Android SDK Licenses & Setup NDK
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "cmake;3.22.1" || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "cmake;3.22.1" "ndk;28.2.13676358" || true
 
       - name: Decode Release Keystore
         env:

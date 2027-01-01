@@ -4,16 +4,19 @@ import androidx.annotation.StringRes
 import com.diego.awedio.R
 
 data class WhisperModelDef(
-    val id: String,
-    val displayName: String,
+    override val id: String,
+    override val displayName: String,
     val fileName: String,
     val url: String,
     val sizeBytes: Long,
-    @StringRes val speedLabelRes: Int,
-    val minRamGb: Int,
-    val recommended: Boolean = false
-) {
-    val sizeLabel: String
+    @StringRes override val speedLabelRes: Int,
+    override val minRamGb: Int,
+    override val recommended: Boolean = false
+) : SpeechModelDef {
+    override val engine: AsrEngine = AsrEngine.WHISPER
+    override val languages: List<String> = emptyList()
+
+    override val sizeLabel: String
         get() {
             val mb = sizeBytes / (1024.0 * 1024.0)
             return if (mb >= 1024.0) {

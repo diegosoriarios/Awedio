@@ -27,7 +27,7 @@
     <string name="msg_converting">Converting audio to 16 kHz PCM…</string>
     <string name="err_conversion">Error: Audio conversion failed.</string>
     <string name="msg_transcribing">Transcribing with %1$s (%2$s)…</string>
-    <string name="err_model_init">Error: Could not initialize the Whisper model.</string>
+    <string name="err_model_init">Error: Could not initialize the speech model.</string>
     <string name="err_no_samples">Error: No valid audio samples were extracted.</string>
     <string name="err_transcription">Error during transcription: %1$s</string>
     <string name="msg_no_speech">Audio processed (no speech detected).</string>
@@ -35,7 +35,7 @@
     <string name="err_save">Error saving transcription: %1$s</string>
     <string name="msg_copied">Text copied to clipboard!</string>
 
-    <string name="dialog_model_required_title">Whisper Model Required</string>
+    <string name="dialog_model_required_title">Speech Model Required</string>
     <string name="dialog_model_required_body">To transcribe audio offline, download the %1$s model (%2$s) once. Download it now?</string>
     <string name="download_model">Download Model</string>
     <string name="cancel">Cancel</string>
@@ -52,16 +52,19 @@
     <string name="no_logs_yet">No logs recorded yet.</string>
     <string name="close_logs">Close Logs</string>
 
-    <string name="model_ready">Whisper Model Ready (Offline)</string>
-    <string name="model_not_downloaded">Whisper Model Not Downloaded</string>
+    <string name="model_ready">Speech Model Ready (Offline)</string>
+    <string name="model_not_downloaded">Speech Model Not Downloaded</string>
     <string name="model_ready_details">%1$s • %2$s • Transcription: %3$s</string>
     <string name="model_missing_details">%1$s • Download required: %2$s</string>
     <string name="change">Change</string>
     <string name="downloading_model_percent">Downloading %1$s: %2$d%%</string>
     <string name="download_model_size">Download %1$s (%2$s)</string>
 
-    <string name="pick_model_title">Choose Whisper Model</string>
-    <string name="pick_model_subtitle">All models run fully offline. Larger models are more accurate but slower.</string>
+    <string name="pick_model_title">Choose Model</string>
+    <string name="pick_model_subtitle">All models run fully offline. TinyASR models are small and fast; Whisper models are larger and more accurate but slower.</string>
+    <string name="pick_model_section_tinyasr">TinyASR — fast, small models</string>
+    <string name="pick_model_section_whisper">Whisper — larger, slower models</string>
+    <string name="pick_language_title">Choose Language</string>
     <string name="recommended">Recommended</string>
     <string name="in_use">In use</string>
     <string name="model_specs">%1$s • Speed: %2$s • Min. RAM: %3$d GB</string>

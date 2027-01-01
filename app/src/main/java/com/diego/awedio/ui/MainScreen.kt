@@ -11,14 +11,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,7 +41,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -76,9 +74,10 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.diego.awedio.R
 import com.diego.awedio.data.TranscriptionEntity
+import com.diego.awedio.model.AsrEngine
+import com.diego.awedio.model.LanguageNames
+import com.diego.awedio.model.SpeechModelDef
 import com.diego.awedio.model.TranscriptionLanguage
-import com.diego.awedio.model.WhisperModelDef
-import com.diego.awedio.model.WhisperModels
 import com.diego.awedio.util.AppLogger
 import com.diego.awedio.util.LogEntry
 import com.diego.awedio.util.LogLevel
@@ -102,6 +101,7 @@ fun MainScreen(viewModel: MainViewModel) {
     val statusMessage by viewModel.statusMessage.collectAsState()
     val showModelMissingDialog by viewModel.showModelMissingDialog.collectAsState()
     val transcriptionLanguage by viewModel.transcriptionLanguage.collectAsState()
+    val availableLanguages by viewModel.availableLanguages.collectAsState()
 
     var showLogSheet by remember { mutableStateOf(false) }
     var showModelPicker by remember { mutableStateOf(false) }
@@ -152,7 +152,7 @@ fun MainScreen(viewModel: MainViewModel) {
                 isModelDownloaded = isModelDownloaded,
                 isDownloading = isDownloadingModel,
                 progress = downloadProgress,
-                languageLabel = stringResource(transcriptionLanguage.labelRes),
+                languageLabel = transcriptionLanguage.label(context),
                 onClick = { showModelPicker = true },
                 onDownloadClick = { viewModel.downloadModel() }
             )
@@ -315,6 +315,7 @@ fun MainScreen(viewModel: MainViewModel) {
             downloadingModelId = if (isDownloadingModel) selectedModel.id else null,
             downloadProgress = downloadProgress,
             selectedLanguage = transcriptionLanguage,
+            languageOptions = availableLanguages,
             onSelectModel = { model ->
                 viewModel.selectModel(model)
             },
@@ -485,7 +486,7 @@ fun LogViewerSheet(
 
 @Composable
 fun ModelStatusCard(
-    selectedModel: WhisperModelDef,
+    selectedModel: SpeechModelDef,
     isModelDownloaded: Boolean,
     isDownloading: Boolean,
     progress: Float,
@@ -557,23 +558,26 @@ fun ModelStatusCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ModelPickerSheet(
-    models: List<WhisperModelDef>,
+    models: List<SpeechModelDef>,
     selectedModelId: String,
     downloadStatus: Map<String, Boolean>,
     isDownloading: Boolean,
     downloadingModelId: String?,
     downloadProgress: Float,
     selectedLanguage: TranscriptionLanguage,
-    onSelectModel: (WhisperModelDef) -> Unit,
+    languageOptions: List<TranscriptionLanguage>,
+    onSelectModel: (SpeechModelDef) -> Unit,
     onSelectLanguage: (TranscriptionLanguage) -> Unit,
     onDownloadModel: () -> Unit,
-    onDeleteModel: (WhisperModelDef) -> Unit,
+    onDeleteModel: (SpeechModelDef) -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current
+    var showLanguageDialog by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -598,23 +602,6 @@ fun ModelPickerSheet(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            models.forEach { model ->
-                ModelPickerItem(
-                    model = model,
-                    isSelected = model.id == selectedModelId,
-                    isDownloaded = downloadStatus[model.id] == true,
-                    isDownloadingThis = isDownloading && downloadingModelId == model.id,
-                    isAnyDownloading = isDownloading,
-                    downloadProgress = downloadProgress,
-                    onSelectModel = onSelectModel,
-                    onDownloadModel = onDownloadModel,
-                    onDeleteModel = onDeleteModel
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
             HorizontalDivider()
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -627,35 +614,139 @@ fun ModelPickerSheet(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            FlowRow(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                TranscriptionLanguage.entries.forEach { language ->
-                    FilterChip(
-                        selected = language == selectedLanguage,
-                        onClick = { onSelectLanguage(language) },
-                        label = { Text(text = stringResource(language.labelRes)) }
+                Text(
+                    text = selectedLanguage.label(context),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { showLanguageDialog = true }) {
+                    Text(text = stringResource(R.string.change))
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            HorizontalDivider()
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            val tinyModels = models.filter { it.engine == AsrEngine.TINYASR }
+            val whisperModels = models.filter { it.engine == AsrEngine.WHISPER }
+
+            if (tinyModels.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.pick_model_section_tinyasr),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                tinyModels.forEach { model ->
+                    ModelPickerItem(
+                        model = model,
+                        isSelected = model.id == selectedModelId,
+                        isDownloaded = downloadStatus[model.id] == true,
+                        isDownloadingThis = isDownloading && downloadingModelId == model.id,
+                        isAnyDownloading = isDownloading,
+                        downloadProgress = downloadProgress,
+                        onSelectModel = onSelectModel,
+                        onDownloadModel = onDownloadModel,
+                        onDeleteModel = onDeleteModel
                     )
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+            }
+
+            if (whisperModels.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.pick_model_section_whisper),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                whisperModels.forEach { model ->
+                    ModelPickerItem(
+                        model = model,
+                        isSelected = model.id == selectedModelId,
+                        isDownloaded = downloadStatus[model.id] == true,
+                        isDownloadingThis = isDownloading && downloadingModelId == model.id,
+                        isAnyDownloading = isDownloading,
+                        downloadProgress = downloadProgress,
+                        onSelectModel = onSelectModel,
+                        onDownloadModel = onDownloadModel,
+                        onDeleteModel = onDeleteModel
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
         }
     }
+
+    if (showLanguageDialog) {
+        AlertDialog(
+            onDismissRequest = { showLanguageDialog = false },
+            title = { Text(text = stringResource(R.string.pick_language_title)) },
+            text = {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                ) {
+                    items(items = languageOptions, key = { it.prefValue }) { option ->
+                        val isSelected = option == selectedLanguage
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onSelectLanguage(option)
+                                    showLanguageDialog = false
+                                }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = option.label(context),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLanguageDialog = false }) {
+                    Text(text = stringResource(R.string.close))
+                }
+            }
+        )
+    }
 }
 
 @Composable
 fun ModelPickerItem(
-    model: WhisperModelDef,
+    model: SpeechModelDef,
     isSelected: Boolean,
     isDownloaded: Boolean,
     isDownloadingThis: Boolean,
     isAnyDownloading: Boolean,
     downloadProgress: Float,
-    onSelectModel: (WhisperModelDef) -> Unit,
+    onSelectModel: (SpeechModelDef) -> Unit,
     onDownloadModel: () -> Unit,
-    onDeleteModel: (WhisperModelDef) -> Unit
+    onDeleteModel: (SpeechModelDef) -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -739,13 +830,21 @@ fun ModelPickerItem(
                 Text(
                     text = stringResource(
                         R.string.model_specs,
-                        model.displayName,
+                        model.sizeLabel,
                         stringResource(model.speedLabelRes),
                         model.minRamGb
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                if (model.languages.isNotEmpty()) {
+                    Text(
+                        text = model.languages.joinToString(", ") { LanguageNames.displayName(it) },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
                 if (isDownloadingThis) {
                     Spacer(modifier = Modifier.height(6.dp))

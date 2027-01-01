@@ -5,8 +5,9 @@
 [![Release](https://img.shields.io/github/v/release/diegosoriarios/Awedio?label=release&logo=github)](https://github.com/diegosoriarios/Awedio/releases)
 [![Min API](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?logo=android&logoColor=white)](https://developer.android.com/about/versions/oreo)
 [![Powered by whisper.cpp](https://img.shields.io/badge/powered%20by-whisper.cpp-blueviolet)](https://github.com/ggml-org/whisper.cpp)
+[![Powered by tinyasr](https://img.shields.io/badge/powered%20by-tinyasr-blue)](https://github.com/dkaraush/tinyasr)
 
-Offline, on-device **speech-to-text for Android** powered by [whisper.cpp](https://github.com/ggml-org/whisper.cpp).
+Offline, on-device **speech-to-text for Android** powered by [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and [tinyasr](https://github.com/dkaraush/tinyasr).
 No accounts, no cloud, no telemetry — your audio never leaves the phone.
 
 Share a voice note from any app (WhatsApp, Telegram, recorder…) and get the transcript back,
@@ -14,11 +15,12 @@ or transcribe audio files directly.
 
 ## Features
 
-- **Fully offline** — inference runs on-device via whisper.cpp (NDK/JNI, CMake)
-- **Multiple models** — pick the tradeoff that fits your device:
+- **Fully offline** — inference runs on-device via whisper.cpp and tinyasr (NDK/JNI, CMake)
+- **Two engines, multiple models** — pick the language and the model that fits your device:
 
   | Model | Size | Speed | RAM |
   |---|---|---|---|
+  | TinyASR (per language group) | ~30–38 MB | Very fast | ~120 MB |
   | Whisper Base | ~148 MB | Fast | 1 GB |
   | Whisper Small (Q5_1) | ~190 MB | Medium | 2 GB |
   | Whisper Large-v3 Turbo (Q5_0) ★ | ~574 MB | Good | 3 GB |
@@ -26,7 +28,7 @@ or transcribe audio files directly.
 
   Models are downloaded on demand from Hugging Face and managed in-app
 - **Share target** — send audio from any app via the Android share sheet
-- **90+ languages** — transcription language follows your device (or pick one manually, with auto-detect)
+- **75+ languages** — pick a language manually or use auto-detect across the languages of your selected model
 - **App in your language** — UI available in English, Portuguese and Spanish
 - **Transcription history** — stored locally in a Room database
 - **Copy / share results** — transcripts can be shared back out to other apps
@@ -50,10 +52,16 @@ Download the latest signed APK from
 
 ## Building from source
 
-The whisper.cpp dependency is a git **submodule** — clone recursively:
+The whisper.cpp and tinyasr dependencies are git **submodules** — clone recursively:
 
 ```bash
 git clone --recursive https://github.com/diegosoriarios/Awedio.git
+```
+
+tinyasr is compiled from source with Rust for the Android targets:
+
+```bash
+rustup target add aarch64-linux-android armv7-linux-androideabi
 ```
 
 Then open in Android Studio or:
@@ -62,7 +70,9 @@ Then open in Android Studio or:
 ./gradlew assembleDebug
 ```
 
-NDK + CMake are required (installed via Android Studio SDK Manager).
+NDK 28.2.13676358, CMake, and Rust (with the Android targets above) are required.
+The NDK can be installed via Android Studio SDK Manager; Gradle invokes cargo to build
+`libtinyasr.a` for each ABI before linking the JNI libraries.
 
 ## Release process
 
